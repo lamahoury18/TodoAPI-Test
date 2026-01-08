@@ -1,3 +1,4 @@
+
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -7,6 +8,8 @@ using System.Text;
 using System.Text.Json.Serialization;
 using TodoAPITest.Data;
 using TodoAPITest.Services;
+// Make sure to add this using statement if your middleware is in a folder
+ using TodoAPITest.Middleware; 
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -76,30 +79,29 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-// --- 5. AUTOMATIC MIGRATIONS (Added for Docker) ---
+// --- 5. AUTOMATIC MIGRATIONS ---
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<UserDbContext>();
-    // This creates the database and tables automatically on startup
     dbContext.Database.Migrate();
 }
 
-// --- 6. MIDDLEWARE ---
-// FIXED: Removed the 'if IsDevelopment' check temporarily so Swagger 
-// always works while you are testing your Docker setup.
+// --- 6. MIDDLEWARE PIPELINE ---
+
+// A. CUSTOM LOGGING MIDDLEWARE (Placed first to catch everything)
+app.UseMiddleware<RequestLoggingMiddleware>();
+
 app.UseSwagger();
 app.UseSwaggerUI(options => {
     options.SwaggerEndpoint("/swagger/v1/swagger.json", "v1");
-    options.RoutePrefix = string.Empty; // This makes Swagger the home page (http://localhost:8081)
+    options.RoutePrefix = string.Empty;
 });
 
-
-// Note: HttpsRedirection can sometimes cause issues in local Docker; 
-// if it still fails, try commenting this line out.
 // app.UseHttpsRedirection(); 
 
 app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
 
 app.Run();
